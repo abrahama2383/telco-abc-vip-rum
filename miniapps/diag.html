@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<!--DT_RUM_SNIPPET-->
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Telco ABC - x-dtc check</title>
+<link rel="stylesheet" href="style.css">
+<style>
+.chk { display: block; }
+.chk .top { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-weight: 600; }
+.chk .val { margin-top: 6px; font: 12px/1.45 ui-monospace, Menlo, monospace; color: var(--muted); word-break: break-all; }
+.badge { font-size: 12px; font-weight: 700; padding: 3px 8px; border-radius: 6px; color: #fff; background: #8a8a8f; white-space: nowrap; }
+.badge.pass { background: #1a7f37; }
+.badge.fail { background: #b42318; }
+</style>
+</head>
+<body>
+<div class="head">
+  <h1>Dynatrace x-dtc check</h1>
+  <div class="num">Runs inside this WebView. Nothing is sent to Dynatrace except the usual RUM data.</div>
+</div>
+<main id="out"></main>
+<main style="padding-top:0"><button class="wide" data-dtname="Run x-dtc check" onclick="run()">Run check again</button></main>
+<script src="app.js"></script>
+<script>
+// Troubleshooting page for the POC. Each check reads what the RUM snippet and the API report.
+function show(rows) {
+  $('out').innerHTML = rows.map(function (r) {
+    var cls = r[1] === true ? 'pass' : r[1] === false ? 'fail' : '';
+    var txt = r[1] === true ? 'PASS' : r[1] === false ? 'FAIL' : '…';
+    return '<div class="card chk"><div class="top"><span>' + r[0] + '</span><span class="badge ' + cls + '">' + txt +
+      '</span></div><div class="val">' + String(r[2] == null ? '' : r[2]).replace(/</g, '&lt;') + '</div></div>';
+  }).join('');
+}
+
+function run() {
+  // DEM only (agentless RUM): the JavaScript tag and the beacons both go to the Cluster ActiveGate (bf.*).
+  var tag = document.querySelector('script[src*="/jstag/"]');
+  var beacons = performance.getEntriesByType('resource').filter(function (e) { return /\/bf\//.test(e.name); });
+  var last = beacons[beacons.length - 1];
+  // ?probe=<path> points the API check at another path, e.g. one without CORS, to see a failure.
+  var target = API + (params.get('probe') || '/debug/echo');
+  var rows = [
+    ['1. RUM JavaScript loaded', typeof window.dtrum === 'object', 'typeof dtrum = ' + typeof window.dtrum],
+    ['2. JavaScript tag served by the Cluster ActiveGate', !!tag && new URL(tag.src).host !== location.host, tag ? tag.src : 'no <script src=".../jstag/..."> on this page'],
+    // Cookie name can carry a postfix (config "cuc=..."), so match dtCookie<postfix>.
+    ['3. Session cookie (dtCookie)', /(^|; )dtCookie\w*=/.test(document.cookie), (document.cookie.match(/dtCookie\w*=[^;]*/) || ['dtCookie not set'])[0]],
+    ['4. Beacon sent to the Cluster ActiveGate', beacons.length > 0, last ? beacons.length + ' beacon(s), last: ' + last.name.split('?')[0] +
+      (last.responseStatus ? ' (HTTP ' + last.responseStatus + ')' : '') : 'no /bf/ beacon yet: wait a few seconds and tap Run check again'],
+    ['5. Business API call works', null, 'calling ' + target + ' …'],
+    ['6. No x-dtc sent (expected: DEM only)', null, '']
+  ];
+  show(rows);
+
+  var r = new XMLHttpRequest();                  // plain XHR: captured as part of the user action, no backend linking
+  r.open('GET', target);
+  r.onload = function () {
+    var echo = {}; try { echo = JSON.parse(r.responseText); } catch (e) {}
+    rows[4] = ['5. Business API call works', r.status === 200, 'HTTP ' + r.status + ' from ' + target];
+    rows[5] = ['6. No x-dtc sent (expected: DEM only)', r.status === 200 && !echo.xDtcReceived,
+      echo.xDtcReceived ? 'x-dtc was sent: the app still has a cross-origin regex' : 'xDtcReceived = false: XHR timing only, no backend trace'];
+    show(rows);
+  };
+  r.onerror = function () {
+    rows[4] = ['5. Business API call works', false, 'XHR blocked (network or CORS)'];
+    rows[5] = ['6. No x-dtc sent (expected: DEM only)', false, 'no response'];
+    show(rows);
+  };
+  r.send();
+}
+// The first beacon leaves when the page-load action closes, so wait a moment.
+window.addEventListener('load', function () { setTimeout(run, 3000); });
+</script>
+</body>
+</html>

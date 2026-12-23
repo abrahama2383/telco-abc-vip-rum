@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<!--DT_RUM_SNIPPET-->
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Telco ABC - Isi Pulsa</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="head">
+  <h1>Isi Pulsa</h1>
+  <div class="num">Nomor <span id="msisdn"></span></div>
+  <div class="stats"><div><b id="balance">-</b><span>Pulsa</span></div><div><b id="quota">-</b><span>Kuota</span></div></div>
+</div>
+<main>
+  <label>Pilih nominal</label>
+  <div class="grid" id="amounts"></div>
+  <label for="method">Metode bayar</label>
+  <select id="method">
+    <option value="EWALLET">E-Wallet</option>
+    <option value="VA">Virtual Account</option>
+    <option value="CC">Kartu Kredit</option>
+  </select>
+  <button class="wide" id="pay" data-dtname="Bayar Isi Pulsa" onclick="pay()">Bayar</button>
+</main>
+<div id="toast" class="toast"></div>
+<script src="app.js"></script>
+<script>
+var amount = 50000;
+$('amounts').innerHTML = [10000, 25000, 50000, 100000, 200000, 500000].map(function (a) {
+  return '<button class="' + (a === amount ? 'sel' : '') + '" onclick="pick(this,' + a + ')">' + (a / 1000) + 'rb</button>';
+}).join('');
+function pick(btn, a) {
+  amount = a;
+  [].forEach.call(document.querySelectorAll('.grid button'), function (b) { b.className = b === btn ? 'sel' : ''; });
+}
+function pay() {
+  $('pay').disabled = true;
+  xhr('POST', '/topup', { msisdn: MSISDN, amount: amount, method: $('method').value }, function (err, res) {
+    $('pay').disabled = false;
+    if (err) return toast('Gagal: ' + err);
+    toast('Isi pulsa ' + rp(amount) + ' berhasil (' + res.trxId + ')', true);
+    loadHeader();
+  });
+}
+loadHeader();
+</script>
+</body>
+</html>

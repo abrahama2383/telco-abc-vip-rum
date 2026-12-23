@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<!--DT_RUM_SNIPPET-->
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Telco ABC - Paket Data</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="head">
+  <h1>Paket Data</h1>
+  <div class="num">Nomor <span id="msisdn"></span></div>
+  <div class="stats"><div><b id="balance">-</b><span>Pulsa</span></div><div><b id="quota">-</b><span>Kuota</span></div></div>
+</div>
+<main id="list"></main>
+<div id="toast" class="toast"></div>
+<script src="app.js"></script>
+<script>
+loadHeader();
+xhr('GET', '/packages', null, function (err, pkgs) {
+  if (err) return toast(err);
+  $('list').innerHTML = pkgs.map(function (p) {
+    return '<div class="card"><div class="info"><div class="title">' + p.name + '</div>' +
+      '<div class="sub">' + p.gb + ' GB · ' + p.days + ' hari</div><div class="price">' + rp(p.price) + '</div></div>' +
+      '<button data-dtname="Beli ' + p.name + '" onclick="buy(this,\'' + p.id + '\')">Beli</button></div>';
+  }).join('');
+});
+function buy(btn, id) {
+  btn.disabled = true;
+  xhr('POST', '/packages/purchase', { msisdn: MSISDN, packageId: id }, function (err, res) {
+    btn.disabled = false;
+    if (err) return toast('Gagal: ' + err);
+    toast('Berhasil ' + res.package.name + ' (' + res.trxId + ')', true);
+    loadHeader();
+  });
+}
+</script>
+</body>
+</html>

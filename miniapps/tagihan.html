@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<!--DT_RUM_SNIPPET-->
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Telco ABC - Pemakaian</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="head">
+  <h1>Pemakaian Bulan Ini</h1>
+  <div class="num">Nomor <span id="msisdn"></span></div>
+  <div class="stats"><div><b id="balance">-</b><span>Pulsa</span></div><div><b id="quota">-</b><span>Kuota</span></div></div>
+</div>
+<main><div class="card" style="display:block" id="bill">Memuat…</div>
+  <button class="wide" data-dtname="Refresh Pemakaian" onclick="load()">Muat ulang</button></main>
+<div id="toast" class="toast"></div>
+<script src="app.js"></script>
+<script>
+function load() {
+  xhr('GET', '/bill/' + MSISDN, null, function (err, b) {
+    if (err) return toast(err);
+    $('bill').innerHTML = [['Periode', b.period], ['Internet', b.usageGb + ' GB'], ['Telepon', b.calls + ' menit'],
+      ['SMS', b.sms], ['Sisa pulsa', rp(b.balance)], ['Sisa kuota', b.quotaGb.toFixed(1) + ' GB']]
+      .map(function (r) { return '<div class="row"><span>' + r[0] + '</span><b>' + r[1] + '</b></div>'; }).join('');
+  });
+}
+loadHeader();
+load();
+</script>
+</body>
+</html>

@@ -1,0 +1,23 @@
+# Telco ABC demo on one VM. OneAgent (full-stack, on the host) instruments the api container.
+services:
+  api:
+    build: ../backend
+    container_name: telco-abc-api
+    environment:
+      MINIAPP_ORIGIN: https://miniapp.${HOST_SUFFIX}
+    restart: unless-stopped
+
+  caddy:
+    image: caddy:2
+    container_name: telco-abc-caddy
+    ports: ["80:80", "443:443"]
+    environment:
+      HOST_SUFFIX: ${HOST_SUFFIX}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ../miniapps-dist:/srv/miniapps:ro
+      - caddy_data:/data
+    restart: unless-stopped
+
+volumes:
+  caddy_data:

@@ -1,0 +1,38 @@
+# Two origins: mini-app and API are cross-origin. DEM only: RUM goes to bf.* (Cluster ActiveGate).
+miniapp.{$HOST_SUFFIX} {
+	# DEM only: agentless RUM. The JavaScript tag loads from, and beacons go to, bf.* (Cluster ActiveGate),
+	# so no /ruxitagentjs_* or /rb_* proxy to the OneAgent-monitored backend any more.
+	log
+
+	root * /srv/miniapps
+	# React SPA under /spa/: History API routes (/spa/paket, ...) fall back to its index.html
+	@spa_route {
+		path /spa/*
+		not file
+	}
+	rewrite @spa_route /spa/index.html
+	# Same SPA built for the VIP demo: /vip-gate.js loads its own RUM application for VIP only
+	@vip_route {
+		path /vip/*
+		not file
+	}
+	rewrite @vip_route /vip/index.html
+	file_server
+	header Cache-Control "no-cache"
+}
+
+api.{$HOST_SUFFIX} {
+	reverse_proxy api:8080
+	log
+}
+
+# Agentless RUM (DEM only): public HTTPS front for the Cluster ActiveGate.
+# The ActiveGate listens on :9999 with a self-signed certificate, so Caddy terminates TLS with Let's Encrypt.
+bf.{$HOST_SUFFIX} {
+	reverse_proxy https://<activegate-ip>:9999 {
+		transport http {
+			tls_insecure_skip_verify
+		}
+	}
+	log
+}
